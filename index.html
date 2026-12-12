@@ -8,6 +8,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');
+window.onerror=function(m){var a=document.getElementById("app");if(a)a.innerHTML='<div style="border:1px solid #b3261e;border-radius:10px;padding:12px;color:#f2877f">Erreur : '+m+'<br><br>Envoie-moi une capture de ce message.</div>'};
+</script>
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--ac:#0f7b4f;--acx:#fff;--bd:#e2e0d8;--red:#b3261e;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--bg:#151614;--card:#1f211e;--tx:#ecebe6;--mut:#9a9a93;--ac:#3fbf8a;--acx:#0b1f16;--bd:#32352f;--red:#f2877f}}
