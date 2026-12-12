@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f7b4f">
+<title>DIP Comptes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--ac:#0f7b4f;--acx:#fff;--bd:#e2e0d8;--red:#b3261e;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#151614;--card:#1f211e;--tx:#ecebe6;--mut:#9a9a93;--ac:#3fbf8a;--acx:#0b1f16;--bd:#32352f;--red:#f2877f}}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:520px;padding:12px 12px 40px}
+h1{font-size:19px;margin:6px 0 2px}
+input{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0}
+.tabs button{padding:10px 2px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-size:14px}
+.tabs button.on{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0}
+.line label,.line>span:first-child{flex:1}
+.line input{width:140px;text-align:right}
+.n{width:64px;text-align:right;font-size:13px}
+.tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding-top:8px;border-top:2px solid var(--bd);margin-top:6px}
+.mut,small{color:var(--mut);font-size:13px}
+.btn{background:var(--ac);color:var(--acx);border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:600;width:100%}
+.btn.o{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.x{background:none;border:0;color:var(--red);font-size:20px;padding:4px 8px}
+.neg{color:var(--red)}
+.h{padding:9px 0;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;cursor:pointer}
+.warn{background:var(--card);border:1px solid var(--red);color:var(--red);border-radius:10px;padding:10px;margin-bottom:10px}
+:root{--gl:rgba(246,245,241,.82)}
+@media (prefers-color-scheme:dark){:root{--gl:rgba(21,22,20,.82)}}
+html{scroll-behavior:smooth}
+#tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;padding:8px 0;margin:4px 0 8px;background:var(--gl);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.btn,.tabs button,.h,.x{transition:transform .12s,opacity .12s}
+button:active,.h:active{transform:scale(.97);opacity:.75}
+@media (hover:hover){.btn:hover,.tabs button:hover{opacity:.88}}
+#up{position:fixed;right:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--gl);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--tx);font-size:20px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:6}
+#up.on{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:10px 12px;border-radius:10px;display:none;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">Chargement…</div>
+<div id="msg"></div>
+<button id="up" aria-label="Retour en haut">↑</button>
+<script>
+var sb=supabase.createClient("https://mmosrgmcinwjfzgxduom.supabase.co","sb_publishable_k3NdpSN81JSASvKzM1plfQ_54NjM_xv");
+var S=["Sap sap","Orange Money unité","Moov Money unité","Nana Express","Telecel Flash","Telecel Money unité","Canal +","Wave","Orange Money","Telecel Money","Moov Money","Cash"];
+var T=[["m","Matin"],["s","Soir"],["dep","Dépenses"],["b","Bilan"]],PH={1:"64374164",2:"65884759"};
+var MB="Tu as déjà commencé sur l’autre boutique aujourd’hui.";
+var me=null,adm=false,B=+localStorage.getItem("b")||1,E={},X={},C={},L={},P={},aff=null,pend={},tm={},tab="m",ready=false,poll=0,cur=iso(new Date()),fromD=cur.slice(0,8)+"01",toD=cur;
+function $(i){return document.getElementById(i)}
+function iso(t){return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
+function addD(k,n){var d=new Date(k+"T00:00:00");d.setDate(d.getDate()+n);return iso(d)}
+function f0(n){return Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g," ")}
+function f(n){return f0(n)+" F"}
+function dstr(k){var p=k.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function who(id){return (P[id]&&P[id].name)||"un collègue"}
+function val(d,p,i){var e=E[d+"_"+p+"_"+i];return e?+e.v||0:0}
+function tot(d,p){var t=0;S.forEach(function(n,i){t+=val(d,p,i)});return t}
+function dexp(d){return Object.keys(X).map(function(k){return X[k]}).filter(function(x){return x.date==d})}
+function dep(d){var t=0;dexp(d).forEach(function(x){t+=+x.a||0});return t}
+function gap(d){return tot(d,"s")+dep(d)-tot(d,"m")}
+function lk(d,p){return !!L[d+"_"+p]}
+function blocked(){return !adm&&aff&&aff!=B}
+function ro(p){return lk(cur,p)||blocked()}
+function toast(t){var m=$("msg");m.textContent=t;m.style.display="block";setTimeout(function(){m.style.display="none"},3500)}
+
+async function all(t,a,b){var o=[],d=a;while(d<=b){var e=addD(d,30);if(e>b)e=b;var r=await sb.from(t).select("*").eq("boutique",B).gte("date",d).lte("date",e);if(r.error)throw r.error;o=o.concat(r.data);d=addD(e,1)}return o}
+async function load(){var a=fromD<addD(cur,-30)?fromD:addD(cur,-30),b=toD>cur?toD:cur;
+ try{var r=await Promise.all([all("entries",a,b),all("depenses",a,b),all("caisse",a,b),all("verrous",a,b)]);
+ E={};r[0].forEach(function(e){E[e.date+"_"+e.period+"_"+e.line]=e});
+ X={};r[1].forEach(function(x){X[x.id]=x});
+ C={};r[2].forEach(function(c){C[c.date]=c});
+ L={};r[3].forEach(function(l){L[l.date+"_"+l.p]=l});
+ var q=await sb.from("affectations").select("boutique").eq("date",cur).eq("uid",me.id);
+ aff=q.data&&q.data[0]?q.data[0].boutique:null;ready=true;onData()}catch(e){toast("Lecture impossible.")}}
+async function ensure(){if(adm||aff==B)return true;if(aff)return false;
+ var r=await sb.from("affectations").insert({date:cur,uid:me.id,boutique:B});
+ if(r.error){await load();return false}aff=B;return true}
+
+function login(){$("app").innerHTML='<h1>DIP MULTI SERVICES</h1><div class="mut" style="margin-bottom:10px">Connexion</div><div class="card"><input id="em" type="email" placeholder="E-mail" autocapitalize="off" style="margin-bottom:8px"><input id="pw" type="password" placeholder="Mot de passe" style="margin-bottom:8px"><button class="btn" id="go">Se connecter</button></div>';
+ $("go").onclick=async function(){var r=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});if(r.error)toast("E-mail ou mot de passe incorrect.");else{me=r.data.user;enter()}}}
+async function enter(){var r=await sb.from("profiles").select("id,name,role");P={};(r.data||[]).forEach(function(p){P[p.id]=p});
+ adm=!!(P[me.id]&&P[me.id].role=="admin");shell();draw();await load();if(!poll)poll=setInterval(function(){if(ready&&!document.hidden)load()},10000)}
+function shell(){$("app").innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><h1>DIP MULTI SERVICES</h1><button class="x" id="lo" style="font-size:14px;color:var(--mut)">Sortir</button></div><div class="mut" id="ph" style="margin-bottom:8px"></div><div class="tabs" id="bs" style="grid-template-columns:1fr 1fr;margin-top:0"></div><input type="date" id="d" value="'+cur+'"><input id="cn" placeholder="Caissier(ère) du jour : nom" aria-label="Caissier du jour" style="margin-top:8px"><div class="tabs" id="tabs"></div><div id="v"></div>';
+ $("lo").onclick=async function(){await sb.auth.signOut();location.reload()};
+ $("d").onchange=function(){if(this.value){cur=this.value;ready=false;draw();load()}};
+ $("cn").oninput=function(){var n=this.value,dt=cur;C[dt]={date:dt,name:n};clearTimeout(tm.c);
+  tm.c=setTimeout(async function(){if(!await ensure())return toast(MB);var r=await sb.from("caisse").upsert({boutique:B,date:dt,name:n},{onConflict:"boutique,date"});if(r.error)toast("Enregistrement refusé.")},600)}}
+
+function saveBar(p){var k=cur+"_"+p,l=L[k],nm={m:"le matin",s:"le soir",dep:"les dépenses"}[p];
+ if(l)return '<div style="margin-top:10px;padding:10px;border-radius:10px;background:var(--bg);text-align:center;font-weight:600">✔ Enregistré par '+esc(who(l.par))+'<br><small>'+new Date(l.ts).toLocaleString("fr-FR")+'</small></div>'+(adm?'<button class="btn o" data-ul="'+p+'" style="margin-top:8px">Déverrouiller (responsable)</button>':"");
+ if(blocked())return "";
+ if(pend[k])return '<div class="mut" style="margin-top:10px">Vérifie bien. Après confirmation, plus aucune modification possible.</div><div class="g2"><button class="btn" data-ok="'+p+'">Confirmer</button><button class="btn o" data-no="'+p+'">Annuler</button></div>';
+ return '<button class="btn" data-sv="'+p+'" style="margin-top:10px">Enregistrer '+nm+'</button>'}
+function bindSave(){var q=function(a,fn){document.querySelectorAll("["+a+"]").forEach(function(b){b.onclick=function(){fn(b.getAttribute(a))}})};
+ q("data-sv",function(p){if(p=="m"&&!((C[cur]||{}).name||"").trim()){toast("Écris d’abord le nom du caissier.");return}pend[cur+"_"+p]=1;draw()});
+ q("data-no",function(p){pend[cur+"_"+p]=0;draw()});
+ q("data-ok",async function(p){var dt=cur;if(!await ensure())return toast(MB);var r=await sb.from("verrous").insert({boutique:B,date:dt,p:p});pend[dt+"_"+p]=0;if(r.error)toast("Enregistrement refusé.");load()});
+ q("data-ul",async function(p){var r=await sb.from("verrous").delete().match({boutique:B,date:cur,p:p});if(r.error)toast("Déverrouillage refusé.");load()})}
+
+function row(a,b,c,d,bold){return '<div class="line"'+(bold?' style="font-weight:700"':"")+'><span>'+a+'</span><span class="n">'+b+'</span><span class="n">'+c+'</span><span class="n">'+d+'</span></div>'}
+function detail(d){var h='<div class="card"><div class="mut">Détail du '+dstr(d)+' · Boutique '+B+'</div><div class="line"><span>Caissier(ère)</span><b>'+esc((C[d]||{}).name||"-")+'</b></div>';
+ [["m","Matin"],["s","Soir"],["dep","Dépenses"]].forEach(function(x){var l=L[d+"_"+x[0]];h+='<div class="line"><span>'+x[1]+'</span><span style="text-align:right">'+(l?"✔ "+esc(who(l.par))+"<br><small>"+new Date(l.ts).toLocaleString("fr-FR")+"</small>":"⏳ en cours")+'</span></div>'});
+ h+='<div style="border-top:1px solid var(--bd);margin-top:6px"></div>'+row("<b>Ligne</b>","<b>Matin</b>","<b>Soir</b>","<b>Diff.</b>");
+ S.forEach(function(n,i){var m=val(d,"m",i),s=val(d,"s",i);h+=row(n,f0(m),f0(s),f0(s-m))});
+ h+=row("Total",f0(tot(d,"m")),f0(tot(d,"s")),f0(tot(d,"s")-tot(d,"m")),1);
+ var xs=dexp(d);if(xs.length){h+='<div class="mut" style="margin-top:10px">Dépenses</div>';xs.forEach(function(x){h+='<div class="line"><span>'+esc(x.l||"Dépense")+' <small>'+esc(who(x.par))+'</small></span><b>'+f(+x.a||0)+'</b></div>'})}
+ return h+'</div>'}
+function dayRows(d){var r=[["Ligne","Matin","Soir","Diff."]];
+ S.forEach(function(n,i){r.push([n,val(d,"m",i),val(d,"s",i),val(d,"s",i)-val(d,"m",i)])});
+ r.push(["Total",tot(d,"m"),tot(d,"s"),tot(d,"s")-tot(d,"m")],[""],["Dépenses"]);
+ dexp(d).forEach(function(x){r.push([(x.l||"Dépense")+" ("+who(x.par)+")",+x.a||0])});
+ r.push(["Total dépenses",dep(d)],[""],["Écart (soir + dépenses - matin)",gap(d)],[""],["Caisse tenue par : "+((C[d]||{}).name||"-")]);
+ [["m","Matin"],["s","Soir"],["dep","Dépenses"]].forEach(function(x){var l=L[d+"_"+x[0]];r.push([x[1]+" : "+(l?"enregistré par "+who(l.par)+" le "+new Date(l.ts).toLocaleString("fr-FR"):"en cours")])});
+ return r}
+function days(){var ds={};Object.keys(E).forEach(function(k){ds[E[k].date]=1});Object.keys(X).forEach(function(k){ds[X[k].date]=1});return Object.keys(ds).sort()}
+function perRows(){var r=[],s=[["Date","Matin","Soir","Écart"]],a=[0,0,0],dp=0;
+ days().filter(function(d){return d>=fromD&&d<=toD}).forEach(function(d){r.push([dstr(d)]);r=r.concat(dayRows(d));r.push([""]);
+  var q=[tot(d,"m"),tot(d,"s"),gap(d)];q.forEach(function(x,i){a[i]+=x});dp+=dep(d);s.push([dstr(d)].concat(q))});
+ s.push(["Total"].concat(a),["Total dépenses",dp]);return r.concat([["RÉCAPITULATIF"]],s)}
+function xl(name,sheet,rows){try{var ws=XLSX.utils.aoa_to_sheet([["DIP MULTI SERVICES - BOUTIQUE "+B+" - Tél : "+PH[B]],[""]].concat(rows));ws["!cols"]=[{wch:36},{wch:14},{wch:14},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,name+".xlsx")}catch(e){toast("Export Excel impossible.")}}
+function pdf(name,title,rows){try{var doc=new window.jspdf.jsPDF(),y=20,fw=70,cw=(182-fw)/3;
+ doc.setFontSize(15);doc.setFont("helvetica","bold");doc.text("DIP MULTI SERVICES - BOUTIQUE "+B,14,y);y+=7;doc.setFontSize(10);doc.setFont("helvetica","normal");doc.text("Tel : "+PH[B],14,y);y+=9;doc.setFontSize(13);doc.setFont("helvetica","bold");doc.text(title,14,y);y+=10;doc.setFontSize(10);
+ rows.forEach(function(r,ri){if(y>280){doc.addPage();y=20}var b=ri==0||(r.length==1&&r[0]!=""&&!/ : /.test(r[0]))||/^(Total|Écart)/.test(r[0]);doc.setFont("helvetica",b?"bold":"normal");
+  r.forEach(function(c,ci){var t=typeof c=="number"?f0(c):String(c);if(ci==0)doc.text(t,14,y);else doc.text(t,14+fw+cw*ci-2,y,{align:"right"})});y+=6});
+ doc.save(name+".pdf")}catch(e){toast("Export PDF impossible.")}}
+
+function draw(){var v=$("v");if(!v)return;
+ $("ph").textContent="BOUTIQUE "+B+" · Tél : "+PH[B];
+ $("bs").innerHTML=[1,2].map(function(n){return '<button class="'+(n==B?"on":"")+'" data-b="'+n+'">Boutique '+n+'</button>'}).join("");
+ $("bs").querySelectorAll("button").forEach(function(b){b.onclick=function(){B=+b.dataset.b;localStorage.setItem("b",B);ready=false;draw();load()}});
+ $("tabs").innerHTML=T.map(function(t){return '<button class="'+(t[0]==tab?"on":"")+'" data-t="'+t[0]+'">'+t[1]+"</button>"}).join("");
+ $("tabs").querySelectorAll("button").forEach(function(b){b.onclick=function(){tab=b.dataset.t;draw()}});
+ var cn=$("cn");if(document.activeElement!==cn)cn.value=(C[cur]||{}).name||"";cn.readOnly=lk(cur,"m")||blocked();
+ if(!ready){v.innerHTML="Chargement…";return}
+ var h=blocked()?'<div class="warn">'+MB+' Tu peux seulement consulter la Boutique '+B+'.</div>':"";
+ if(tab=="m"||tab=="s"){
+  h+='<div class="card"><div class="mut">'+(tab=="m"?"Ouverture du matin":"Arrêt de compte du soir")+" · "+dstr(cur)+"</div>";
+  S.forEach(function(n,i){var e=E[cur+"_"+tab+"_"+i];h+='<div class="line"><label for="i'+i+'">'+n+'</label><input id="i'+i+'" data-k="'+i+'" inputmode="numeric" placeholder="0" value="'+(e&&e.v?e.v:"")+'"'+(ro(tab)?" readonly":"")+'></div>'});
+  h+='<div class="tot"><span>Total</span><span id="tt">'+f(tot(cur,tab))+"</span></div>"+saveBar(tab)+"</div>";
+  v.innerHTML=h;
+  v.querySelectorAll("input").forEach(function(inp){inp.oninput=function(){var n=inp.value.replace(/\D/g,""),i=+inp.dataset.k,id=cur+"_"+tab+"_"+i,p=tab,dt=cur;
+   if(n)E[id]={date:dt,period:p,line:i,v:+n,par:me.id};else delete E[id];
+   $("tt").textContent=f(tot(cur,tab));clearTimeout(tm[id]);
+   tm[id]=setTimeout(async function(){if(!await ensure())return toast(MB);
+    var r=n?await sb.from("entries").upsert({boutique:B,date:dt,period:p,line:i,v:+n},{onConflict:"boutique,date,period,line"}):await sb.from("entries").delete().match({boutique:B,date:dt,period:p,line:i});
+    if(r.error)toast("Enregistrement refusé.")},600)}})
+ }else if(tab=="dep"){
+  h+='<div class="card"><div class="mut">Dépenses · '+dstr(cur)+"</div>";
+  if(!ro("dep"))h+='<div class="line"><input id="dl" placeholder="Libellé" style="width:55%;text-align:left"><input id="da" inputmode="numeric" placeholder="Montant" style="width:40%"></div><button class="btn o" id="add">Ajouter</button>';
+  var xs=dexp(cur);xs.forEach(function(x){h+='<div class="line"><span>'+esc(x.l||"Dépense")+'<br><small>'+esc(who(x.par))+'</small></span><b>'+f(+x.a||0)+'</b>'+(ro("dep")?"":'<button class="x" data-id="'+x.id+'" aria-label="Supprimer">×</button>')+'</div>'});
+  if(!xs.length)h+='<div class="mut" style="margin-top:8px">Aucune dépense.</div>';
+  h+='<div class="tot"><span>Total dépenses</span><span>'+f(dep(cur))+"</span></div>"+saveBar("dep")+"</div>";
+  v.innerHTML=h;
+  if($("add"))$("add").onclick=async function(){var a=$("da").value.replace(/\D/g,""),l=$("dl").value.trim();if(!a)return;if(!await ensure())return toast(MB);var r=await sb.from("depenses").insert({boutique:B,date:cur,l:l,a:+a});if(r.error)toast("Enregistrement refusé.");load()};
+  v.querySelectorAll(".x").forEach(function(b){b.onclick=async function(){var r=await sb.from("depenses").delete().eq("id",b.dataset.id);if(r.error)toast("Suppression refusée.");load()}});
+ }else{
+  var m=tot(cur,"m"),s=tot(cur,"s"),p=dep(cur),e=gap(cur);
+  h+='<div class="card"><div class="mut">Bilan du '+dstr(cur)+'</div><div class="line"><span>Total matin</span><b>'+f(m)+'</b></div><div class="line"><span>Total soir</span><b>'+f(s)+'</b></div><div class="line"><span>Dépenses</span><b>'+f(p)+'</b></div><div class="tot"><span>Écart</span><span class="'+(e<0?"neg":"")+'">'+f(e)+'</span></div><div class="mut" style="margin-top:6px">Écart = soir + dépenses - matin</div></div>'
+  +detail(cur)+'<div class="card"><div class="g2" style="margin-top:0"><button class="btn o" id="xd">Excel (jour)</button><button class="btn o" id="pd">PDF (jour)</button></div></div>'
+  +'<div class="card"><div class="mut">Exporter une période (rapport détaillé jour par jour)</div><div class="g2"><input type="date" id="fa" value="'+fromD+'"><input type="date" id="fb" value="'+toD+'"></div><div class="g2"><button class="btn o" id="xp">Excel (période)</button><button class="btn o" id="pp">PDF (période)</button></div></div>'
+  +'<div class="card"><div class="mut">Historique</div>';
+  var ks=days().reverse();
+  ks.forEach(function(k){h+='<div class="h" data-k="'+k+'"><span>'+dstr(k)+'</span><span class="mut">Soir '+f(tot(k,"s"))+"</span></div>"});
+  if(!ks.length)h+='<div class="mut">Rien d’enregistré.</div>';
+  v.innerHTML=h+"</div>";
+  v.querySelectorAll(".h").forEach(function(r){r.onclick=function(){cur=r.dataset.k;$("d").value=cur;tab="m";ready=false;draw();load()}});
+  var per=async function(){fromD=$("fa").value||fromD;toD=$("fb").value||toD;await load()};
+  $("xd").onclick=function(){xl("comptes-B"+B+"-"+cur,"Jour",dayRows(cur))};
+  $("pd").onclick=function(){pdf("comptes-B"+B+"-"+cur,"Comptes du "+dstr(cur),dayRows(cur))};
+  $("xp").onclick=async function(){await per();xl("comptes-B"+B+"-"+fromD+"_"+toD,"Période",perRows())};
+  $("pp").onclick=async function(){await per();pdf("comptes-B"+B+"-"+fromD+"_"+toD,"Comptes du "+dstr(fromD)+" au "+dstr(toD),perRows())};
+ }
+ bindSave()}
+function onData(){var a=document.activeElement;
+ if(a&&a.tagName=="INPUT"&&a.id&&a.id!="d"){if(tab=="m"||tab=="s"){document.querySelectorAll("#v input").forEach(function(i){if(i!==a)i.value=(E[cur+"_"+tab+"_"+i.dataset.k]||{}).v||""});var t=$("tt");if(t)t.textContent=f(tot(cur,tab))}return}
+ draw()}
+window.addEventListener("scroll",function(){$("up").classList.toggle("on",window.scrollY>300)},{passive:true});
+$("up").onclick=function(){window.scrollTo({top:0,behavior:"smooth"})};
+sb.auth.getSession().then(function(s){if(s.data.session){me=s.data.session.user;enter()}else login()});
+</script>
+</body>
+</html>
