@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 window.supabase||document.write('<script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');
+setTimeout(function(){var a=document.getElementById("app");if(a&&/^Chargement/.test(a.textContent))a.innerHTML='<div style="padding:12px;border:1px solid #888;border-radius:10px">Page v3 ouverte, mais le programme ne démarre pas.<br>Supabase : '+(window.supabase?"chargé":"absent")+'<br>Envoie-moi une capture de ce message.</div>'},6000);
 window.onerror=function(m){var a=document.getElementById("app");if(a)a.innerHTML='<div style="border:1px solid #b3261e;border-radius:10px;padding:12px;color:#f2877f">Erreur : '+m+'<br><br>Envoie-moi une capture de ce message.</div>'};
 </script>
 <style>
@@ -50,7 +51,7 @@ button:active,.h:active{transform:scale(.97);opacity:.75}
 </style>
 </head>
 <body>
-<div id="app">Chargement…</div>
+<div id="app">Chargement… (v4)</div>
 <div id="msg"></div>
 <button id="up" aria-label="Retour en haut">↑</button>
 <script>
@@ -85,7 +86,7 @@ async function load(){var a=fromD<addD(cur,-30)?fromD:addD(cur,-30),b=toD>cur?to
  C={};r[2].forEach(function(c){C[c.date]=c});
  L={};r[3].forEach(function(l){L[l.date+"_"+l.p]=l});
  var q=await sb.from("affectations").select("boutique").eq("date",cur).eq("uid",me.id);
- aff=q.data&&q.data[0]?q.data[0].boutique:null;ready=true;onData()}catch(e){toast("Lecture impossible.")}}
+ aff=q.data&&q.data[0]?q.data[0].boutique:null;ready=true;onData()}catch(e){var v=$("v");if(v)v.innerHTML='<div class="warn">Lecture impossible.<br><br>'+esc((e&&e.message)||JSON.stringify(e))+((e&&e.details)?"<br>"+esc(e.details):"")+((e&&e.hint)?"<br>"+esc(e.hint):"")+((e&&e.code)?"<br>Code : "+esc(e.code):"")+'<br><br>Envoie-moi une capture de ce message.</div>'}}
 async function ensure(){if(adm||aff==B)return true;if(aff)return false;
  var r=await sb.from("affectations").insert({date:cur,uid:me.id,boutique:B});
  if(r.error){await load();return false}aff=B;return true}
@@ -190,7 +191,7 @@ function onData(){var a=document.activeElement;
  draw()}
 window.addEventListener("scroll",function(){$("up").classList.toggle("on",window.scrollY>300)},{passive:true});
 $("up").onclick=function(){window.scrollTo({top:0,behavior:"smooth"})};
-sb.auth.getSession().then(function(s){if(s.data.session){me=s.data.session.user;enter()}else login()});
+Promise.race([sb.auth.getSession(),new Promise(function(r){setTimeout(function(){r({data:{}})},4000)})]).then(function(s){if(s.data&&s.data.session){me=s.data.session.user;enter()}else login()}).catch(function(e){login()});
 </script>
 </body>
 </html>
