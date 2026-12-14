@@ -79,7 +79,7 @@ body.fx .tabs button.on{animation:pop .3s ease}
 </style>
 </head>
 <body>
-<div id="app">Chargement… (v7)</div>
+<div id="app">Chargement… (v8)</div>
 <div id="msg"></div>
 <button id="up" aria-label="Retour en haut">↑</button>
 <script>
@@ -157,10 +157,22 @@ function dayRows(d){var r=[["Ligne","Matin","Soir","Diff."]];
  [["m","Matin"],["s","Soir"],["dep","Dépenses"]].forEach(function(x){var l=L[d+"_"+x[0]];r.push([x[1]+" : "+(l?"enregistré par "+who(l.par)+" le "+new Date(l.ts).toLocaleString("fr-FR"):"en cours")])});
  return r}
 function days(){var ds={};Object.keys(E).forEach(function(k){ds[E[k].date]=1});Object.keys(X).forEach(function(k){ds[X[k].date]=1});return Object.keys(ds).sort()}
-function perRows(){var r=[],s=[["Date","Matin","Soir","Écart"]],a=[0,0,0],dp=0;
- days().filter(function(d){return d>=fromD&&d<=toD}).forEach(function(d){r.push([dstr(d)]);r=r.concat(dayRows(d));r.push([""]);
-  var q=[tot(d,"m"),tot(d,"s"),gap(d)];q.forEach(function(x,i){a[i]+=x});dp+=dep(d);s.push([dstr(d)].concat(q))});
- s.push(["Total"].concat(a),["Total dépenses",dp]);return r.concat([["RÉCAPITULATIF"]],s)}
+function lineSums(){var r=S.map(function(){return[0,0]}),ds=days().filter(function(d){return d>=fromD&&d<=toD});ds.forEach(function(d){S.forEach(function(n,i){r[i][0]+=val(d,"m",i);r[i][1]+=val(d,"s",i)})});return{r:r,ds:ds}}
+function xsRange(){return Object.keys(X).map(function(k){return X[k]}).filter(function(x){return x.date>=fromD&&x.date<=toD}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0})}
+function recapRows(){var q=lineSums(),r=[["RÉCAPITULATIF DE LA PÉRIODE"],["Ligne","Matin","Soir","Diff."]],tM=0,tS=0,td=0;
+ S.forEach(function(n,i){tM+=q.r[i][0];tS+=q.r[i][1];r.push([n,q.r[i][0],q.r[i][1],q.r[i][1]-q.r[i][0]])});
+ r.push(["Total",tM,tS,tS-tM],[""],["Dépenses"]);
+ xsRange().forEach(function(x){td+=+x.a||0;r.push([dstr(x.date)+" "+(x.l||"Dépense")+" ("+who(x.par)+")",+x.a||0])});
+ r.push(["Total dépenses",td],["Écart total (soir + dépenses - matin)",tS+td-tM],[""],["Jour par jour"],["Date","Matin","Soir","Écart"]);
+ q.ds.forEach(function(d){r.push([dstr(d),tot(d,"m"),tot(d,"s"),gap(d)])});return r}
+function perRows(){var r=[];days().filter(function(d){return d>=fromD&&d<=toD}).forEach(function(d){r.push([dstr(d)]);r=r.concat(dayRows(d));r.push([""])});return r.concat(recapRows())}
+function recap(){var q=lineSums(),tM=0,tS=0,td=0,h='<div class="card"><div class="mut">Récapitulatif du '+dstr(fromD)+' au '+dstr(toD)+' · Boutique '+B+' · '+q.ds.length+' jour(s)</div>'+row("<b>Ligne</b>","<b>Matin</b>","<b>Soir</b>","<b>Diff.</b>");
+ S.forEach(function(n,i){tM+=q.r[i][0];tS+=q.r[i][1];h+=row(n,f0(q.r[i][0]),f0(q.r[i][1]),f0(q.r[i][1]-q.r[i][0]))});
+ h+=row("Total",f0(tM),f0(tS),f0(tS-tM),1);
+ var xs=xsRange();if(xs.length){h+='<div class="mut" style="margin-top:10px">Dépenses</div>';xs.forEach(function(x){td+=+x.a||0;h+='<div class="line"><span>'+dstr(x.date)+" "+esc(x.l||"Dépense")+' <small>'+esc(who(x.par))+'</small></span><b>'+f(+x.a||0)+'</b></div>'});h+='<div class="line"><span>Total dépenses</span><b>'+f(td)+'</b></div>'}
+ h+='<div class="tot"><span>Écart total</span><span>'+f(tS+td-tM)+'</span></div><div class="mut" style="margin-top:10px">Jour par jour</div>'+row("<b>Date</b>","<b>Matin</b>","<b>Soir</b>","<b>Écart</b>");
+ q.ds.forEach(function(d){h+=row(dstr(d),f0(tot(d,"m")),f0(tot(d,"s")),f0(gap(d)))});
+ return h+'</div>'}
 function xl(name,sheet,rows){try{var ws=XLSX.utils.aoa_to_sheet([["DIP MULTI SERVICES - BOUTIQUE "+B+" - Tél : "+PH[B]],[""]].concat(rows));ws["!cols"]=[{wch:36},{wch:14},{wch:14},{wch:14}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);XLSX.writeFile(wb,name+".xlsx")}catch(e){toast("Export Excel impossible.")}}
 function pdf(name,title,rows){try{var doc=new window.jspdf.jsPDF(),y=20,fw=70,cw=(182-fw)/3;
  doc.setFontSize(15);doc.setFont("helvetica","bold");doc.text("DIP MULTI SERVICES - BOUTIQUE "+B,14,y);y+=7;doc.setFontSize(10);doc.setFont("helvetica","normal");doc.text("Tel : "+PH[B],14,y);y+=9;doc.setFontSize(13);doc.setFont("helvetica","bold");doc.text(title,14,y);y+=10;doc.setFontSize(10);
@@ -204,13 +216,14 @@ function draw(){var v=$("v");if(!v)return;
   h+='<div class="card"><div class="mut">Bilan du '+dstr(cur)+'</div><div class="line"><span>Total matin</span><b>'+f(m)+'</b></div><div class="line"><span>Total soir</span><b>'+f(s)+'</b></div><div class="line"><span>Dépenses</span><b>'+f(p)+'</b></div><div class="tot"><span>Écart</span><span class="'+(e<0?"neg":"")+'">'+f(e)+'</span></div><div class="mut" style="margin-top:6px">Écart = soir + dépenses - matin</div></div>'
   +detail(cur)+'<div class="card"><div class="g2" style="margin-top:0"><button class="btn o" id="xd">Excel (jour)</button><button class="btn o" id="pd">PDF (jour)</button></div></div>'
   +'<div class="card"><div class="mut">Exporter une période (rapport détaillé jour par jour)</div><div class="g2"><input type="date" id="fa" value="'+fromD+'"><input type="date" id="fb" value="'+toD+'"></div><div class="g2"><button class="btn o" id="xp">Excel (période)</button><button class="btn o" id="pp">PDF (période)</button></div></div>'
-  +'<div class="card"><div class="mut">Historique</div>';
+  +recap()+'<div class="card"><div class="mut">Historique</div>';
   var ks=days().reverse();
-  ks.forEach(function(k){h+='<div class="h" data-k="'+k+'"><span>'+dstr(k)+'</span><span class="mut">Soir '+f(tot(k,"s"))+"</span></div>"});
+  ks.forEach(function(k){h+='<div class="h" data-k="'+k+'"><span>'+dstr(k)+'<br><small>'+esc((C[k]||{}).name||"")+'</small></span><span class="mut" style="text-align:right">Matin '+f(tot(k,"m"))+"<br>Soir "+f(tot(k,"s"))+"<br>Écart "+f(gap(k))+"</span></div>"});
   if(!ks.length)h+='<div class="mut">Rien d’enregistré.</div>';
   v.innerHTML=h+"</div>";
-  v.querySelectorAll(".h").forEach(function(r){r.onclick=function(){fx=true;cur=r.dataset.k;$("d").value=cur;tab="m";ready=false;draw();load()}});
+  v.querySelectorAll(".h").forEach(function(r){r.onclick=function(){fx=true;cur=r.dataset.k;$("d").value=cur;ready=false;draw();load();window.scrollTo(0,0)}});
   var per=async function(){fromD=$("fa").value||fromD;toD=$("fb").value||toD;await load()};
+  $("fa").onchange=per;$("fb").onchange=per;
   $("xd").onclick=function(){xl("comptes-B"+B+"-"+cur,"Jour",dayRows(cur))};
   $("pd").onclick=function(){pdf("comptes-B"+B+"-"+cur,"Comptes du "+dstr(cur),dayRows(cur))};
   $("xp").onclick=async function(){await per();xl("comptes-B"+B+"-"+fromD+"_"+toD,"Période",perRows())};
@@ -218,7 +231,7 @@ function draw(){var v=$("v");if(!v)return;
  }
  bindSave()}
 function onData(){var a=document.activeElement;
- if(a&&a.tagName=="INPUT"&&a.id&&a.id!="d"){if(tab=="m"||tab=="s"){document.querySelectorAll("#v input").forEach(function(i){if(i!==a)i.value=(E[cur+"_"+tab+"_"+i.dataset.k]||{}).v||""});var t=$("tt");if(t)t.textContent=f(tot(cur,tab))}return}
+ if(a&&a.tagName=="INPUT"&&a.id&&a.id!="d"&&a.id!="fa"&&a.id!="fb"){if(tab=="m"||tab=="s"){document.querySelectorAll("#v input").forEach(function(i){if(i!==a)i.value=(E[cur+"_"+tab+"_"+i.dataset.k]||{}).v||""});var t=$("tt");if(t)t.textContent=f(tot(cur,tab))}return}
  draw()}
 window.addEventListener("scroll",function(){$("up").classList.toggle("on",window.scrollY>300)},{passive:true});
 $("up").onclick=function(){window.scrollTo({top:0,behavior:"smooth"})};
