@@ -79,7 +79,7 @@ body.fx .tabs button.on{animation:pop .3s ease}
 </style>
 </head>
 <body>
-<div id="app">Chargement… (v6)</div>
+<div id="app">Chargement… (v7)</div>
 <div id="msg"></div>
 <button id="up" aria-label="Retour en haut">↑</button>
 <script>
@@ -87,7 +87,8 @@ var sb=supabase.createClient("https://mmosrgmcinwjfzgxduom.supabase.co","sb_publ
 var S=["Sap sap","Orange Money unité","Moov Money unité","Nana Express","Telecel Flash","Telecel Money unité","Canal +","Wave","Orange Money","Telecel Money","Moov Money","Cash"];
 var T=[["m","Matin"],["s","Soir"],["dep","Dépenses"],["b","Bilan"]],PH={1:"64374164",2:"65884759"};
 var MB="Tu as déjà commencé sur l’autre boutique aujourd’hui.";
-var fx=true,me=null,adm=false,B=+localStorage.getItem("b")||1,E={},X={},C={},L={},P={},aff=null,pend={},tm={},tab="m",ready=false,poll=0,cur=iso(new Date()),fromD=cur.slice(0,8)+"01",toD=cur;
+var fixB=[1,2].indexOf(+new URLSearchParams(location.search).get("b"))>=0?+new URLSearchParams(location.search).get("b"):0;
+var fx=true,me=null,adm=false,B=fixB||+localStorage.getItem("b")||1,E={},X={},C={},L={},P={},aff=null,pend={},tm={},tab="m",ready=false,poll=0,cur=iso(new Date()),fromD=cur.slice(0,8)+"01",toD=cur;
 function $(i){return document.getElementById(i)}
 function iso(t){return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
 function addD(k,n){var d=new Date(k+"T00:00:00");d.setDate(d.getDate()+n);return iso(d)}
@@ -119,7 +120,7 @@ async function ensure(){if(adm||aff==B)return true;if(aff)return false;
  var r=await sb.from("affectations").insert({date:cur,uid:me.id,boutique:B});
  if(r.error){await load();return false}aff=B;return true}
 
-function login(){$("app").innerHTML='<h1>DIP MULTI SERVICES</h1><div class="mut" style="margin-bottom:10px">Connexion</div><div class="card"><input id="em" type="email" placeholder="E-mail" autocapitalize="off" style="margin-bottom:8px"><input id="pw" type="password" placeholder="Mot de passe" style="margin-bottom:8px"><button class="btn" id="go">Se connecter</button></div>';
+function login(){$("app").innerHTML='<h1>DIP MULTI SERVICES</h1><div class="mut" style="margin-bottom:10px">Connexion'+(fixB?" · Boutique "+fixB:"")+'</div><div class="card"><input id="em" type="email" placeholder="E-mail" autocapitalize="off" style="margin-bottom:8px"><input id="pw" type="password" placeholder="Mot de passe" style="margin-bottom:8px"><button class="btn" id="go">Se connecter</button></div>';
  $("go").onclick=async function(){var r=await sb.auth.signInWithPassword({email:$("em").value.trim(),password:$("pw").value});if(r.error)toast("E-mail ou mot de passe incorrect.");else{me=r.data.user;enter()}}}
 async function enter(){var r=await sb.from("profiles").select("id,name,role");P={};(r.data||[]).forEach(function(p){P[p.id]=p});
  adm=!!(P[me.id]&&P[me.id].role=="admin");shell();draw();await load();if(!poll)poll=setInterval(function(){if(ready&&!document.hidden)load()},10000)}
@@ -169,6 +170,7 @@ function pdf(name,title,rows){try{var doc=new window.jspdf.jsPDF(),y=20,fw=70,cw
 
 function draw(){var v=$("v");if(!v)return;
  $("ph").textContent="BOUTIQUE "+B+" · Tél : "+PH[B];
+ $("bs").style.display=fixB?"none":"";
  $("bs").innerHTML=[1,2].map(function(n){return '<button class="'+(n==B?"on":"")+'" data-b="'+n+'">Boutique '+n+'</button>'}).join("");
  $("bs").querySelectorAll("button").forEach(function(b){b.onclick=function(){fx=true;B=+b.dataset.b;localStorage.setItem("b",B);ready=false;draw();load()}});
  $("tabs").innerHTML=T.map(function(t){return '<button class="'+(t[0]==tab?"on":"")+'" data-t="'+t[0]+'">'+t[1]+"</button>"}).join("");
