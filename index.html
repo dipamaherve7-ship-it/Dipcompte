@@ -79,7 +79,7 @@ body.fx .tabs button.on{animation:pop .3s ease}
 </style>
 </head>
 <body>
-<div id="app">Chargement… (v8)</div>
+<div id="app">Chargement… (v9)</div>
 <div id="msg"></div>
 <button id="up" aria-label="Retour en haut">↑</button>
 <script>
@@ -166,6 +166,35 @@ function recapRows(){var q=lineSums(),r=[["RÉCAPITULATIF DE LA PÉRIODE"],["Lig
  r.push(["Total dépenses",td],["Écart total (soir + dépenses - matin)",tS+td-tM],[""],["Jour par jour"],["Date","Matin","Soir","Écart"]);
  q.ds.forEach(function(d){r.push([dstr(d),tot(d,"m"),tot(d,"s"),gap(d)])});return r}
 function perRows(){var r=[];days().filter(function(d){return d>=fromD&&d<=toD}).forEach(function(d){r.push([dstr(d)]);r=r.concat(dayRows(d));r.push([""])});return r.concat(recapRows())}
+function chart(vals,labs,signed){var W=320,H=130,t=10,ph=98,n=vals.length,mx=1;vals.forEach(function(v){mx=Math.max(mx,Math.abs(v))});
+ var y0=signed?t+ph/2:t+ph,sc=(signed?ph/2:ph)/mx,st=(W-20)/n,bw=Math.min(26,st*.7),sv='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Graphique"><line x1="10" x2="'+(W-10)+'" y1="'+y0+'" y2="'+y0+'" style="stroke:var(--bd)"/>';
+ vals.forEach(function(v,i){var h=Math.abs(v)*sc,x=10+st*i+(st-bw)/2,y=v>=0?y0-h:y0;
+  sv+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(h,1).toFixed(1)+'" rx="2" style="fill:var('+(v<0?"--rd":"--ac")+')"/>';
+  if(i==0||i==n-1||i%Math.ceil(n/6)==0)sv+='<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" style="fill:var(--mut)">'+labs[i]+'</text>'});
+ return sv+'</svg>'}
+function stats(){var ds=days().filter(function(d){return d>=fromD&&d<=toD}),n=ds.length,h='<div class="card"><div class="mut">Statistiques · '+dstr(fromD)+' au '+dstr(toD)+' · Boutique '+B+'</div>';
+ if(!n)return h+'<div class="mut" style="margin-top:8px">Pas encore de données sur cette période.</div></div>';
+ var sd=ds.slice(-31),sv=ds.map(function(d){return tot(d,"s")}),sumS=0,td=0,best=0;
+ ds.forEach(function(d,i){sumS+=sv[i];td+=dep(d);if(sv[i]>sv[best])best=i});
+ var lb=sd.map(function(d){return d.slice(8)+"/"+d.slice(5,7)});
+ h+='<div class="line"><span>Jours avec données</span><b>'+n+'</b></div><div class="line"><span>Moyenne du soir par jour</span><b>'+f(sumS/n)+'</b></div><div class="line"><span>Meilleur jour (soir)</span><b>'+dstr(ds[best])+' · '+f(sv[best])+'</b></div><div class="line"><span>Dépenses totales</span><b>'+f(td)+'</b></div>';
+ h+='<div class="mut" style="margin-top:12px">Écart par jour (bleu : positif, rouge : négatif)</div>'+chart(sd.map(gap),lb,true);
+ h+='<div class="mut" style="margin-top:12px">Total du soir par jour (avancée)</div>'+chart(sd.map(function(d){return tot(d,"s")}),lb,false);
+ h+='<div class="mut" style="margin-top:12px">Part de chaque ligne dans le total du soir</div>';
+ S.map(function(nm,k){var t=0;ds.forEach(function(d){t+=val(d,"s",k)});return[nm,t]}).sort(function(a,b){return b[1]-a[1]}).forEach(function(x){var p=sumS>0?x[1]/sumS*100:0;h+='<div class="line" style="padding-bottom:0"><span>'+x[0]+'</span><span class="n">'+Math.round(p)+' %</span></div><div style="height:6px;border-radius:3px;background:var(--bd)"><div style="height:6px;border-radius:3px;width:'+p.toFixed(1)+'%;background:var(--ac)"></div></div>'});
+ var rc=[],neg=ds.filter(function(d){return gap(d)<0}),open=ds.filter(function(d){return d!=iso(new Date())&&!lk(d,"s")}),
+  unused=S.filter(function(nm,k){return ds.every(function(d){return val(d,"m",k)==0&&val(d,"s",k)==0})}),
+  big=xsRange().sort(function(a,b){return b.a-a.a})[0];
+ if(n<2)rc.push("Il faut au moins 2 jours de données pour voir une tendance.");
+ if(neg.length)rc.push(neg.length+" jour(s) avec un écart négatif ("+neg.slice(0,3).map(dstr).join(", ")+(neg.length>3?"…":"")+"). Reprends ces jours et compare le matin, le soir et les dépenses.");
+ if(sumS>0&&td/sumS>.1)rc.push("Les dépenses font "+Math.round(td/sumS*100)+" % du total du soir."+(big?" La plus grosse : "+esc(big.l||"Dépense")+", "+f(+big.a)+" le "+dstr(big.date)+".":""));
+ if(n>=4){var m=Math.floor(n/2),a1=0,b1=0;sv.slice(0,m).forEach(function(v){a1+=v});sv.slice(m).forEach(function(v){b1+=v});a1/=m;b1/=n-m;var pc=a1>0?(b1-a1)/a1*100:0;
+  if(Math.abs(pc)>=5)rc.push("Le total du soir est en "+(pc>0?"hausse":"baisse")+" de "+Math.round(Math.abs(pc))+" % entre la première et la deuxième moitié de la période.")}
+ if(open.length)rc.push(open.length+" jour(s) sans soir enregistré ("+open.slice(0,3).map(dstr).join(", ")+(open.length>3?"…":"")+"). Pense à les terminer.");
+ if(unused.length)rc.push("Jamais renseignée sur la période : "+unused.join(", ")+".");
+ h+='<div class="mut" style="margin-top:12px">Recommandations</div>';
+ (rc.length?rc:["Rien d’anormal sur la période."]).forEach(function(t){h+='<div style="padding:4px 0">• '+t+'</div>'});
+ return h+'<div class="mut" style="margin-top:8px">Repères automatiques, pas un avis comptable.</div></div>'}
 function recap(){var q=lineSums(),tM=0,tS=0,td=0,h='<div class="card"><div class="mut">Récapitulatif du '+dstr(fromD)+' au '+dstr(toD)+' · Boutique '+B+' · '+q.ds.length+' jour(s)</div>'+row("<b>Ligne</b>","<b>Matin</b>","<b>Soir</b>","<b>Diff.</b>");
  S.forEach(function(n,i){tM+=q.r[i][0];tS+=q.r[i][1];h+=row(n,f0(q.r[i][0]),f0(q.r[i][1]),f0(q.r[i][1]-q.r[i][0]))});
  h+=row("Total",f0(tM),f0(tS),f0(tS-tM),1);
@@ -220,7 +249,7 @@ function draw(){var v=$("v");if(!v)return;
   var ks=days().reverse();
   ks.forEach(function(k){h+='<div class="h" data-k="'+k+'"><span>'+dstr(k)+'<br><small>'+esc((C[k]||{}).name||"")+'</small></span><span class="mut" style="text-align:right">Matin '+f(tot(k,"m"))+"<br>Soir "+f(tot(k,"s"))+"<br>Écart "+f(gap(k))+"</span></div>"});
   if(!ks.length)h+='<div class="mut">Rien d’enregistré.</div>';
-  v.innerHTML=h+"</div>";
+  v.innerHTML=h+"</div>"+stats();
   v.querySelectorAll(".h").forEach(function(r){r.onclick=function(){fx=true;cur=r.dataset.k;$("d").value=cur;ready=false;draw();load();window.scrollTo(0,0)}});
   var per=async function(){fromD=$("fa").value||fromD;toD=$("fb").value||toD;await load()};
   $("fa").onchange=per;$("fb").onchange=per;
